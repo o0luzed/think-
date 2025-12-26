@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sequence Puzzle</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+  }
+
+  #welcome {
+    font-size: 32px;
+    cursor: pointer;
+    margin-top: 100px;
+  }
+
+  #puzzleBox, #numberBoard, #finalBox {
+    display: none;
+    margin-top: 30px;
+  }
+
+  .number {
+    display: inline-block;
+    width: 50px;
+    height: 50px;
+    margin: 5px;
+    line-height: 50px;
+    border: 1px solid #aaa;
+    cursor: pointer;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- 첫 화면 -->
+<div id="welcome">Welcome. Sequence counts.</div>
+
+<!-- 첫 번째 순서 퍼즐 -->
+<div id="puzzleBox">
+  <p>
+    23 → 5106<br>
+    42 → 6208<br>
+    15 → 6405<br>
+    34 → 7112<br>
+    27 → ????
+  </p>
+  <input id="firstAnswer" placeholder="answer">
+  <button onclick="checkFirst()">Submit</button>
+  <p id="firstResult"></p>
+</div>
+
+<!-- 숫자 보드 -->
+<div id="numberBoard"></div>
+
+<!-- 개별 문제 창 -->
+<div id="questionBox" style="display:none;">
+  <p id="questionText"></p>
+  <input id="answerInput">
+  <br><br>
+  <button onclick="submitAnswer()">Submit</button>
+  <button onclick="skipPuzzle()">Skip</button>
+  <p id="questionResult"></p>
+  <p id="skipInfo"></p>
+</div>
+
+<!-- 엔딩 -->
+<div id="finalBox">
+  <p>Completed!</p>
+  <input id="playerName" placeholder="Your name">
+  <button onclick="finishGame()">Finish</button>
+  <p id="timeResult"></p>
+  <p id="finalMessage" style="font-size:24px; margin-top:20px;"></p>
+</div>
+
+<script>
+/* =============================
+   ?? 여기서 게임 설정 수정
+============================= */
+
+// 첫 퍼즐 정답 9514 → 문제 순서 결정
+const correctOrder = [9, 5, 1, 4];
+
+// 스킵 가능 횟수
+let skipsLeft = 5;
+
+// 각 퍼즐 문제 후보 (스킵 시 문제 교체)
+const puzzleQuestions = {
+  9: [
+    { q: "Puzzle 9: 6 + 3 = ?", a: "9" },
+    { q: "Puzzle 9: 10 - 1 = ?", a: "9" },
+    { q: "Puzzle 9: 3 × 3 = ?", a: "9" }
+  ],
+  5: [
+    { q: "Puzzle 5: 10 - 5 = ?", a: "5" },
+    { q: "Puzzle 5: 20 / 4 = ?", a: "5" }
+  ],
+  1: [
+    { q: "Puzzle 1: 2 × 3 = ?", a: "6" },
+    { q: "Puzzle 1: 4 + 2 = ?", a: "6" }
+  ],
+  4: [
+    { q: "Puzzle 4: 8 / 2 = ?", a: "4" },
+    { q: "Puzzle 4: 2 × 2 = ?", a: "4" }
+  ]
+};
+
+/* =============================
+   게임 로직
+============================= */
+
+let currentStep = 0;
+let startTime;
+let activePuzzle = null;
+let questionIndex = 0;
+
+document.getElementById("welcome").onclick = () => {
+  document.getElementById("welcome").style.display = "none";
+  document.getElementById("puzzleBox").style.display = "block";
+};
+
+function checkFirst() {
+  const val = document.getElementById("firstAnswer").value;
+  if (val === "9514") {
+    document.getElementById("puzzleBox").style.display = "none";
+    document.getElementById("numberBoard").style.display = "block";
+    startTime = Date.now();
+    createBoard();
+  } else {
+    document.getElementById("firstResult").textContent = "Wrong.";
+  }
+}
+
+function createBoard() {
+  const board = document.getElementById("numberBoard");
+  board.innerHTML = "";
+  const nums = Array.from({length:100}, (_,i)=>i+1).sort(()=>Math.random()-0.5);
+  nums.forEach(n => {
+    const d = document.createElement("div");
+    d.textContent = n;
+    d.className = "number";
+    d.onclick = () => clickNumber(n);
+    board.appendChild(d);
+  });
+}
+
+function clickNumber(n) {
+  if (n !== correctOrder[currentStep]) return;
+  activePuzzle = n;
+  questionIndex = 0;
+  showQuestion();
+}
+
+function showQuestion() {
+  const q = puzzleQuestions[activePuzzle][questionIndex];
+  document.getElementById("questionText").textContent = q.q;
+  document.getElementById("questionResult").textContent = "";
+  document.getElementById("skipInfo").textContent = `Skips left: ${skipsLeft}`;
+  document.getElementById("questionBox").style.display = "block";
+}
+
+function submitAnswer() {
+  const input = document.getElementById("answerInput").value;
+  const q = puzzleQuestions[activePuzzle][questionIndex];
+
+  if (input === q.a) {
+    nextPuzzle();
+  } else {
+    document.getElementById("questionResult").textContent = "Wrong.";
+  }
+}
+
+function skipPuzzle() {
+  if (skipsLeft <= 0) {
+    document.getElementById("questionResult").textContent = "No skips left.";
+    return;
+  }
+  skipsLeft--;
+
+  const questions = puzzleQuestions[activePuzzle];
+
+  if (questionIndex < questions.length - 1) {
+    questionIndex++;
+    showQuestion(); // 단계 유지, 문제만 교체
+  } else {
+    document.getElementById("questionResult").textContent =
+      "No more questions to skip.";
+  }
+}
+
+function nextPuzzle() {
+  document.getElementById("questionBox").style.display = "none";
+  document.getElementById("answerInput").value = "";
+  currentStep++;
+
+  if (currentStep === correctOrder.length) {
+    document.getElementById("numberBoard").style.display = "none";
+    document.getElementById("finalBox").style.display = "block";
+  }
+}
+
+function finishGame() {
+  const name = document.getElementById("playerName").value || "Anonymous";
+  const time = ((Date.now() - startTime) / 1000).toFixed(2);
+
+  document.getElementById("timeResult").textContent =
+    `${name} solved it in ${time} seconds.`;
+
+  document.getElementById("finalMessage").textContent =
+    "You are a princess.";
+}
+</script>
+
+</body>
+</html>
